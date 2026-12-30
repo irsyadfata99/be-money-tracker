@@ -14,6 +14,7 @@ model Category {
   id           Int           @id @default(autoincrement())
   name         String        @unique
   type         String
+  budget       Int           @default(0)
   transactions Transaction[]
 }
 model Transaction {
@@ -23,4 +24,8 @@ model Transaction {
   date       DateTime @db.Date
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+}
+model Setting {
+  id          Int      @id @default(1)
+  periodStart DateTime @db.Date
 }
