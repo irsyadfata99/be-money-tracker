@@ -19,7 +19,7 @@ const cookie = { httpOnly: true, sameSite: 'strict', secure: NODE_ENV === 'produ
 const fail = (res, code, error) => res.status(code).json({ error })
 const id = (req) => z.coerce.number().int().positive().parse(req.params.id)
 
-const Category = z.object({ name: z.string().trim().min(1).max(40), type: z.enum(['IN', 'OUT']), budget: z.number().int().min(0).max(2_000_000_000).optional() })
+const Category = z.object({ name: z.string().trim().min(1).max(40), type: z.enum(['IN', 'OUT']), budget: z.number().int().min(0).max(2_000_000_000).optional(), fixed: z.boolean().optional() })
 const Tx = z.object({
   amount: z.number().int().positive().max(2_000_000_000),
   note: z.string().trim().max(200).default(''),
@@ -73,17 +73,19 @@ app.get('/api/summary', async (req, res) => {
 
 app.get('/api/budget', async (req, res) => {
   const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 8) + '01'
-  const periodStart = (await db.setting.findUnique({ where: { id: 1 } }))?.periodStart ?? new Date(month)
+  const setting = await db.setting.findUnique({ where: { id: 1 } })
+  const periodStart = setting?.periodStart ?? new Date(month)
   const [categories, sums] = await Promise.all([
     db.category.findMany({ where: { type: 'OUT', budget: { gt: 0 } }, orderBy: { name: 'asc' } }),
     db.transaction.groupBy({ by: ['categoryId'], _sum: { amount: true }, where: { date: { gte: periodStart } } }),
   ])
   const spent = Object.fromEntries(sums.map((s) => [s.categoryId, Number(s._sum.amount)]))
-  res.json({ periodStart, items: categories.map((c) => ({ ...c, spent: spent[c.id] ?? 0 })) })
+  res.json({ periodStart, nextPayday: setting?.nextPayday ?? null, items: categories.map((c) => ({ ...c, spent: spent[c.id] ?? 0 })) })
 })
 app.put('/api/period', async (req, res) => {
-  const periodStart = new Date(z.string().date().parse(req.body.date))
-  await db.setting.upsert({ where: { id: 1 }, update: { periodStart }, create: { periodStart } })
+  const { date, next } = z.object({ date: z.string().date(), next: z.string().date() }).refine((v) => v.next > v.date).parse(req.body)
+  const data = { periodStart: new Date(date), nextPayday: new Date(next) }
+  await db.setting.upsert({ where: { id: 1 }, update: data, create: data })
   res.json({ ok: true })
 })
 

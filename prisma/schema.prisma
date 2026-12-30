@@ -15,6 +15,7 @@ model Category {
   name         String        @unique
   type         String
   budget       Int           @default(0)
+  fixed        Boolean       @default(false)
   transactions Transaction[]
 }
 model Transaction {
@@ -27,5 +28,6 @@ model Transaction {
 }
 model Setting {
   id          Int      @id @default(1)
-  periodStart DateTime @db.Date
+  periodStart DateTime  @db.Date
+  nextPayday  DateTime? @db.Date
 }
